@@ -1,0 +1,24 @@
+# 1. Dependency Directories
+node_modules/
+.npm/
+.npm-cache/
+.npm-tmp/
+
+# 2. Environment Variables (보안 필수)
+.env
+.env.*
+
+# 3. PM2 & Logs (서버 운영 로그)
+.pm2/
+logs/
+*.log
+npm-debug.log*
+
+# 4. OS & System Files (운영체제 찌꺼기 파일)
+.DS_Store
+Thumbs.db
+
+# 5. Application Dynamic Data (사용자 데이터 및 임시 파일)
+data/push-subscriptions.json
+data/warning-events.json
+data/*.tmp

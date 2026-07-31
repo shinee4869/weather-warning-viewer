@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta
+            name="description"
+            content="철원군 기상특보의 현재 상태와 발표 이력을 조회하는 대시보드"
+        />
+        <title>철원군 기상특보 대시보드</title>
+
+        <link rel="icon" href="./favicon.svg?v=4" type="image/svg+xml" />
+        <link rel="manifest" href="./manifest.webmanifest" />
+        
+        <meta id="theme-color-meta" name="theme-color" content="#f3f6fb" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="기상특보" />
+        <link rel="apple-touch-icon" href="./icon-192.png" />
+        
+        <!-- FOUC(화면 깜빡임) 방지 테마 초기화 스크립트 -->
+        <script>
+            (() => {
+                const theme = localStorage.getItem("weather-warning-theme");
+                if (theme === "light" || theme === "dark") {
+                    document.documentElement.dataset.theme = theme;
+                }
+            })();
+        </script>
+
+        <link rel="stylesheet" href="./styles.css" />
+        <script src="./app.js" defer></script>
+    </head>
+
+    <body>
+        <div class="container">
+            <!-- ================= Header ================= -->
+            <header class="header">
+                <div class="header__content">
+                    <p class="eyebrow">KOREA METEOROLOGICAL ADMINISTRATION</p>
+                    <h1>기상특보 대시보드</h1>
+                    <div id="description" class="description" aria-live="polite">
+                        현재 기상특보 상태를 불러오는 중입니다.
+                    </div>
+                </div>
+            </header>
+            
+            <!-- ================= Main Content ================= -->
+            <main id="main-content" class="tab-shell">
+                <!-- 1. 홈 탭 (현재 특보) -->
+                <section
+                    id="tab-home"
+                    class="tab-panel"
+                    data-tab-panel="home"
+                    role="tabpanel"
+                    aria-labelledby="tab-button-home"
+                >
+                    <h2 class="sr-only">홈</h2>
+                    <section
+                        id="summary-grid"
+                        class="summary-grid"
+                        aria-label="현재 기상특보 요약"
+                        aria-live="polite"
+                    ></section>
+                </section>
+                
+                <!-- 2. 특보 이력 탭 -->
+                <section
+                    id="tab-history"
+                    class="tab-panel"
+                    data-tab-panel="history"
+                    role="tabpanel"
+                    aria-labelledby="tab-button-history"
+                    hidden
+                >
+                    <!-- 검색 패널 -->
+                    <section class="search-panel" aria-label="특보 이력 조회 기간">
+                        <div class="search-panel__field search-panel__field--type">
+                            <label for="period-type">조회 단위</label>
+                            <select id="period-type">
+                                <option value="day" selected>일</option>
+                                <option value="week">주</option>
+                                <option value="month">월</option>
+                            </select>
+                        </div>
+
+                        <div class="search-panel__field search-panel__field--value">
+                            <label id="period-label" for="period-input">조회 일자</label>
+                            <input id="period-input" type="date" />
+                        </div>
+
+                        <div class="search-panel__actions">
+                            <button id="today-button" class="load-button load-button--secondary" type="button">오늘</button>
+                            <button id="load-button" class="load-button" type="button">조회</button>
+                        </div>
+                    </section>
+
+                    <!-- 특보 이력 타임라인 -->
+                    <section class="card" aria-labelledby="timeline-title">
+                        <div class="card-header">
+                            <div class="card-header__title-row">
+                                <h2 id="timeline-title">특보 이력</h2>
+                                <span id="event-count" class="card-header__count" aria-live="polite">
+                                    조회 대기
+                                </span>
+                            </div>
+                            <div class="card-header__actions">
+                                <button
+                                    id="sort-button"
+                                    class="sort-button"
+                                    type="button"
+                                    aria-label="특보 이력을 최신 순으로 정렬"
+                                >
+                                    최신 순 ↓
+                                </button>
+                            </div>
+                        </div>
+                        <div id="timeline" class="timeline" aria-live="polite" aria-busy="true"></div>
+                    </section>
+
+                    <!-- 원본 데이터 표 -->
+                    <section id="raw-data-card" class="card" aria-labelledby="raw-data-title">
+                        <div class="card-header card-header--stacked">
+                            <div class="card-header__heading">
+                                <h2 id="raw-data-title">원본 데이터</h2>
+                                <p id="table-caption" class="card-header__meta" aria-live="polite">
+                                    조회 대기
+                                </p>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <caption class="sr-only">선택 기간의 기상특보 원본 데이터</caption>
+                                <thead id="table-head">
+                                    <tr>
+                                        <th scope="col">발표 시각</th>
+                                        <th scope="col">발효 시각</th>
+                                        <th scope="col">특보 종류</th>
+                                        <th scope="col">수준</th>
+                                        <th scope="col">명령</th>
+                                        <th scope="col">발표관서</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </section>
+
+                <!-- 3. 설정 탭 -->
+                <section
+                    id="tab-settings"
+                    class="tab-panel"
+                    data-tab-panel="settings"
+                    role="tabpanel"
+                    aria-labelledby="tab-button-settings"
+                    hidden
+                >
+                    <section class="settings-page">
+                        <header class="settings-page__header">
+                            <h2 class="settings-page__title">설정</h2>
+                        </header>
+
+                        <div class="settings-page__body">
+                            <!-- [그룹 1] 화면 표시 -->
+                            <div class="settings-group">
+                                <h3 class="settings-group__title">화면 표시</h3>
+                                <div class="settings-list">
+                                    <div class="settings-row">
+                                        <div class="settings-row__text">
+                                            <span class="settings-row__label">호우만 보기</span>
+                                            <span id="rain-filter-desc" class="settings-row__desc">
+                                                호우 관련 기상특보만 조회합니다.
+                                            </span>
+                                        </div>
+                                        <div class="settings-row__control">
+                                            <label class="filter-toggle">
+                                                <input id="rain-filter-toggle" type="checkbox" checked aria-describedby="rain-filter-help" />
+                                                <span class="filter-toggle__track" aria-hidden="true"><span class="filter-toggle__thumb"></span></span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="settings-row">
+                                        <div class="settings-row__text">
+                                            <span class="settings-row__label">특보 지도 표시</span>
+                                            <span id="map-visibility-desc" class="settings-row__desc">
+                                                홈 탭에 호우 관련 특보 지도를 표시합니다.
+                                            </span>
+                                        </div>
+                                        <div class="settings-row__control">
+                                            <label class="filter-toggle">
+                                                <input id="map-visibility-toggle" type="checkbox" aria-describedby="map-visibility-help" />
+                                                <span class="filter-toggle__track" aria-hidden="true"><span class="filter-toggle__thumb"></span></span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="settings-row settings-row--vertical">
+                                        <span class="settings-row__label">화면 모드</span>
+                                        <div class="settings-row__control">
+                                            <fieldset class="theme-selector">
+                                                <legend class="sr-only">화면 모드 선택</legend>
+                                                <div class="theme-selector__options">
+                                                    <label class="theme-option">
+                                                        <input type="radio" name="theme" value="system" checked />
+                                                        <span>시스템</span>
+                                                    </label>
+                                                    <label class="theme-option">
+                                                        <input type="radio" name="theme" value="light" />
+                                                        <span>라이트</span>
+                                                    </label>
+                                                    <label class="theme-option">
+                                                        <input type="radio" name="theme" value="dark" />
+                                                        <span>다크</span>
+                                                    </label>
+                                                </div>
+                                            </fieldset>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- [그룹 2] 특보 알림 -->
+                            <div class="settings-group">
+                                <div class="settings-group__header">
+                                    <h3 class="settings-group__title">특보 알림</h3>
+                                </div>
+                                <div class="settings-list">
+                                    <div class="settings-row">
+                                        <label class="settings-row__label" for="notification-filter">수신 범위</label>
+                                        <div class="settings-row__control">
+                                            <select id="notification-filter" class="settings-select">
+                                                <option value="rain" selected>호우만</option>
+                                                <option value="all">전체 특보</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="settings-row settings-row--status">
+                                        <div id="notification-status" class="notification-status-box">
+                                            특보 발표·변경·해제 알림을 받을 수 있습니다.
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="settings-row settings-row--actions">
+                                        <button id="notification-subscribe-button" class="notification-button" type="button">알림 받기</button>
+                                        <button id="notification-test-button" class="notification-button notification-button--secondary" type="button" hidden>테스트 알림</button>
+                                        <button id="notification-unsubscribe-button" class="notification-button notification-button--secondary" type="button" hidden>알림 끄기</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    
+                    <footer class="footer">
+                        <p>Made by Donglyul Shin</p>
+                    </footer>
+                </section>
+            </main>
+        </div>
+        
+        <!-- ================= Bottom Tab Bar ================= -->
+        <nav class="app-tab-bar" aria-label="주요 화면">
+            <div class="app-tab-bar__inner" role="tablist">
+                <button
+                    id="tab-button-home"
+                    class="app-tab-bar__button"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    aria-controls="tab-home"
+                    data-tab-button="home"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                    <span class="app-tab-bar__label">홈</span>
+                </button>
+
+                <button
+                    id="tab-button-history"
+                    class="app-tab-bar__button"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    aria-controls="tab-history"
+                    data-tab-button="history"
+                    tabindex="-1"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                    <span class="app-tab-bar__label">특보 이력</span>
+                </button>
+
+                <button
+                    id="tab-button-settings"
+                    class="app-tab-bar__button"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    aria-controls="tab-settings"
+                    data-tab-button="settings"
+                    tabindex="-1"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    <span class="app-tab-bar__label">설정</span>
+                </button>
+            </div>
+            
+            <button id="app-reload-button" type="button" aria-label="앱 새로고침">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+            </button>
+        </nav>
+    </body>
+</html>
